@@ -3,23 +3,68 @@
 
 import { useState } from "react";
 
+type City = {
+  player_id?: string | number;
+  name?: string;
+  x: number;
+  y: number;
+  level?: number;
+  power?: number;
+  alliance_tag?: string;
+};
+
 export default function Home() {
   const [server, setServer] = useState("");
   const [inactiveDays, setInactiveDays] = useState("7");
   const [originX, setOriginX] = useState("");
   const [originY, setOriginY] = useState("");
+  const [cities, setCities] = useState<City[]>([]);
   const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [scannedAt, setScannedAt] = useState<number | null>(null);
 
-  function handleSearch() {
-    if (!server.trim()) {
-      setMessage("서버 번호를 입력해 주세요.");
+  async function handleSearch() {
+    if (!server.trim() || !/^\d{1,5}$/.test(server.trim())) {
+      setMessage("올바른 서버 번호를 입력해 주세요.");
       return;
     }
 
-    setMessage(
-      "검색 조건이 저장되었습니다. 공식 API 연결 후 성당 데이터를 불러올 수 있습니다."
-    );
+    setLoading(true);
+    setMessage("성당 데이터를 불러오는 중입니다.");
+
+    try {
+      const response = await fetch(
+        `/api/sanctuaries?server=${encodeURIComponent(server.trim())}`
+      );
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "데이터를 가져오지 못했습니다.");
+      }
+
+      setCities(data.cities || []);
+      setScannedAt(data.scannedAt || null);
+      setMessage(`성당 ${data.count ?? data.cities?.length ?? 0}개를 불러왔습니다.`);
+    } catch (error) {
+      setCities([]);
+      setMessage(
+        error instanceof Error ? error.message : "알 수 없는 오류가 발생했습니다."
+      );
+    } finally {
+      setLoading(false);
+    }
   }
+
+  const sortedCities = [...cities].sort((a, b) => {
+    if (originX !== "" && originY !== "") {
+      const x = Number(originX);
+      const y = Number(originY);
+      const da = Math.hypot(a.x - x, a.y - y);
+      const db = Math.hypot(b.x - x, b.y - y);
+      return da - db;
+    }
+    return (b.power || 0) - (a.power || 0);
+  });
 
   return (
     <main className="container">
@@ -32,10 +77,8 @@ export default function Home() {
       </header>
 
       <section className="intro">
-        <h2>미접속 성당 탐색</h2>
-        <p>
-          서버별 성당 정보를 확인하고 원하는 조건으로 탐색하세요.
-        </p>
+        <h2>성당 탐색</h2>
+        <p>서버별 성당 위치와 정보를 확인하세요.</p>
       </section>
 
       <section className="panel">
@@ -60,6 +103,10 @@ export default function Home() {
           <option value="30">30일 이상</option>
         </select>
 
+        <p className="hint">
+          미접속 기간 필터는 연맹 접속 기록 연결 후 적용됩니다.
+        </p>
+
         <h3>기준 좌표 (선택)</h3>
         <div className="coordinates">
           <input
@@ -76,20 +123,50 @@ export default function Home() {
           />
         </div>
 
-        <button onClick={handleSearch}>성당 검색</button>
+        <button onClick={handleSearch} disabled={loading}>
+          {loading ? "검색 중..." : "성당 검색"}
+        </button>
 
         {message && <p className="message">{message}</p>}
       </section>
 
       <section className="panel">
-        <h2>검색 결과</h2>
-        <p className="empty">
-          아직 불러온 성당 데이터가 없습니다.
-        </p>
-        <p className="hint">
-          공식 API 연결 후 닉네임, 좌표, 연맹, 레벨,
-          전투력 및 마지막 접속 정보를 표시합니다.
-        </p>
+        <h2>검색 결과 ({sortedCities.length}개)</h2>
+
+        {scannedAt && (
+          <p className="hint">
+            지도 스캔: {new Date(scannedAt * 1000).toLocaleString("ko-KR")}
+          </p>
+        )}
+
+        {sortedCities.length === 0 ? (
+          <p className="empty">검색된 성당이 없습니다.</p>
+        ) : (
+          <div style={{ overflowX: "auto" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse" }}>
+              <thead>
+                <tr>
+                  <th>닉네임</th>
+                  <th>좌표</th>
+                  <th>레벨</th>
+                  <th>전투력</th>
+                  <th>연맹</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sortedCities.map((city, index) => (
+                  <tr key={city.player_id ?? `${city.name}-${index}`}>
+                    <td>{city.name || "이름 없음"}</td>
+                    <td>{city.x}, {city.y}</td>
+                    <td>{city.level ?? "-"}</td>
+                    <td>{(city.power ?? 0).toLocaleString("ko-KR")}</td>
+                    <td>{city.alliance_tag || "-"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       <section className="panel">
@@ -100,13 +177,11 @@ export default function Home() {
           <div>🍖 식량 <strong>확인 대기</strong></div>
         </div>
         <p className="hint">
-          실제 창고 자원량 제공 여부는 API 확인이 필요합니다.
+          내부 창고 자원량은 API 제공 여부를 확인해야 합니다.
         </p>
       </section>
 
-      <footer>
-        SANCTUARY RADAR · Independent Project
-      </footer>
+      <footer>SANCTUARY RADAR · Independent Project</footer>
     </main>
   );
 }
