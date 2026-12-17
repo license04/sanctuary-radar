@@ -1,0 +1,12 @@
+
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "sanctuary-snapshot": {
+      "schedule": "0 */6 * * *",
+      "timezone": "Asia/Seoul",
+      "path": "/api/cron",
+      "requestMethod": "GET"
+    }
+  }
+}
