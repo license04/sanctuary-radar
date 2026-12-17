@@ -1,7 +1,20 @@
+
 import { NextRequest, NextResponse } from "next/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+type CityData = {
+  player_id?: string | number;
+  name?: string;
+  x?: number;
+  y?: number;
+  level?: number;
+  power?: number;
+  kills?: number;
+  alliance_id?: string | number;
+  alliance_tag?: string;
+};
 
 export async function GET(request: NextRequest) {
   const apiKey = process.env.LAST_ASYLUM_API_KEY;
@@ -37,25 +50,38 @@ export async function GET(request: NextRequest) {
       }
     );
 
-    const payload = await response.json();
+    const payload: unknown = await response.json();
 
     if (!response.ok) {
+      const errorPayload = payload as {
+        message?: string;
+        error?: string;
+      };
+
       return NextResponse.json(
         {
           error:
-            payload?.message ||
-            payload?.error ||
+            errorPayload.message ||
+            errorPayload.error ||
             `API 오류 ${response.status}`,
         },
         { status: response.status }
       );
     }
 
+    const data = payload as {
+      cities?: CityData[];
+      map?: { cities?: CityData[] };
+      data?: { cities?: CityData[] };
+      result?: { cities?: CityData[] };
+      scanned_at?: number | null;
+    };
+
     const cities =
-      payload?.cities ??
-      payload?.map?.cities ??
-      payload?.data?.cities ??
-      payload?.result?.cities;
+      data.cities ??
+      data.map?.cities ??
+      data.data?.cities ??
+      data.result?.cities;
 
     if (!Array.isArray(cities)) {
       return NextResponse.json(
@@ -65,8 +91,8 @@ export async function GET(request: NextRequest) {
     }
 
     const snapshots = cities
-      .filter((city: any) => city.player_id != null)
-      .map((city: any) => ({
+      .filter((city) => city.player_id != null)
+      .map((city) => ({
         server: Number(server),
         player_id: String(city.player_id),
         name: city.name ?? null,
@@ -76,7 +102,9 @@ export async function GET(request: NextRequest) {
         power: city.power ?? null,
         kills: city.kills ?? null,
         alliance_id:
-          city.alliance_id != null ? String(city.alliance_id) : null,
+          city.alliance_id != null
+            ? String(city.alliance_id)
+            : null,
         alliance_tag: city.alliance_tag ?? null,
       }));
 
@@ -89,6 +117,7 @@ export async function GET(request: NextRequest) {
           method: "POST",
           headers: {
             apikey: supabaseKey,
+            Authorization: `Bearer ${supabaseKey}`,
             "Content-Type": "application/json",
             Prefer: "return=minimal",
           },
@@ -101,7 +130,10 @@ export async function GET(request: NextRequest) {
         console.error("Supabase 저장 오류:", errorText);
 
         return NextResponse.json(
-          { error: "성당 데이터는 가져왔지만 기록 저장에 실패했습니다." },
+          {
+            error:
+              "성당 데이터는 가져왔지만 기록 저장에 실패했습니다.",
+          },
           { status: 502 }
         );
       }
@@ -111,7 +143,7 @@ export async function GET(request: NextRequest) {
       server,
       count: cities.length,
       saved: snapshots.length,
-      scannedAt: payload?.scanned_at ?? null,
+      scannedAt: data.scanned_at ?? null,
       cities,
     });
   } catch (error) {
