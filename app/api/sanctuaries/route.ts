@@ -1,4 +1,3 @@
-
 import { NextRequest, NextResponse } from "next/server";
 
 export const runtime = "nodejs";
@@ -6,10 +5,12 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   const apiKey = process.env.LAST_ASYLUM_API_KEY;
+  const supabaseUrl = process.env.SUPABASE_URL;
+  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-  if (!apiKey) {
+  if (!apiKey || !supabaseUrl || !supabaseKey) {
     return NextResponse.json(
-      { error: "서버 API 키가 설정되지 않았습니다." },
+      { error: "서버 환경변수가 설정되지 않았습니다." },
       { status: 500 }
     );
   }
@@ -40,7 +41,12 @@ export async function GET(request: NextRequest) {
 
     if (!response.ok) {
       return NextResponse.json(
-        { error: payload?.message || payload?.error || `API 오류 ${response.status}` },
+        {
+          error:
+            payload?.message ||
+            payload?.error ||
+            `API 오류 ${response.status}`,
+        },
         { status: response.status }
       );
     }
@@ -58,15 +64,61 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    const snapshots = cities
+      .filter((city: any) => city.player_id != null)
+      .map((city: any) => ({
+        server: Number(server),
+        player_id: String(city.player_id),
+        name: city.name ?? null,
+        x: city.x ?? null,
+        y: city.y ?? null,
+        level: city.level ?? null,
+        power: city.power ?? null,
+        kills: city.kills ?? null,
+        alliance_id:
+          city.alliance_id != null ? String(city.alliance_id) : null,
+        alliance_tag: city.alliance_tag ?? null,
+      }));
+
+    for (let i = 0; i < snapshots.length; i += 500) {
+      const batch = snapshots.slice(i, i + 500);
+
+      const saveResponse = await fetch(
+        `${supabaseUrl}/rest/v1/sanctuary_snapshots`,
+        {
+          method: "POST",
+          headers: {
+            apikey: supabaseKey,
+            "Content-Type": "application/json",
+            Prefer: "return=minimal",
+          },
+          body: JSON.stringify(batch),
+        }
+      );
+
+      if (!saveResponse.ok) {
+        const errorText = await saveResponse.text();
+        console.error("Supabase 저장 오류:", errorText);
+
+        return NextResponse.json(
+          { error: "성당 데이터는 가져왔지만 기록 저장에 실패했습니다." },
+          { status: 502 }
+        );
+      }
+    }
+
     return NextResponse.json({
       server,
       count: cities.length,
+      saved: snapshots.length,
       scannedAt: payload?.scanned_at ?? null,
       cities,
     });
-  } catch {
+  } catch (error) {
+    console.error(error);
+
     return NextResponse.json(
-      { error: "API 연결에 실패했습니다." },
+      { error: "API 연결 또는 데이터 저장에 실패했습니다." },
       { status: 502 }
     );
   }
