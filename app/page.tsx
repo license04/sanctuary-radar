@@ -4,24 +4,51 @@
 import { useState } from "react";
 
 type City = {
-  player_id?: string | number;
+  player_id: string;
   name?: string;
   x: number;
   y: number;
   level?: number;
   power?: number;
+  previous_power?: number;
   alliance_tag?: string;
+  first_seen?: string;
+  last_seen?: string;
+  activity_detected: boolean;
 };
 
+function getActivityStatus(city: City, days: number) {
+  if (city.activity_detected) {
+    return "활동 흔적 확인";
+  }
+
+  if (!city.first_seen || !city.last_seen) {
+    return "기록 부족";
+  }
+
+  const first = new Date(city.first_seen).getTime();
+  const last = new Date(city.last_seen).getTime();
+  const observedDays = (last - first) / (1000 * 60 * 60 * 24);
+
+  if (observedDays < days) {
+    return "기록 부족";
+  }
+
+  return "활동 흔적 미확인";
+}
+
 export default function Home() {
-  const [server, setServer] = useState("");
+  const [server, setServer] = useState("271");
   const [inactiveDays, setInactiveDays] = useState("7");
   const [originX, setOriginX] = useState("");
   const [originY, setOriginY] = useState("");
   const [cities, setCities] = useState<City[]>([]);
+  const [noAllianceOnly, setNoAllianceOnly] = useState(false);
+  const [page, setPage] = useState(0);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
-  const [scannedAt, setScannedAt] = useState<number | null>(null);
+
+  const days = Number(inactiveDays);
 
   async function handleSearch() {
     if (!server.trim() || !/^\d{1,5}$/.test(server.trim())) {
@@ -30,32 +57,41 @@ export default function Home() {
     }
 
     setLoading(true);
-    setMessage("성당 데이터를 불러오는 중입니다.");
+    setMessage("활동 기록을 불러오는 중입니다.");
 
     try {
       const response = await fetch(
-        `/api/sanctuaries?server=${encodeURIComponent(server.trim())}`
+        `/api/activity?server=${encodeURIComponent(server.trim())}&days=${days}`,
+        { cache: "no-store" }
       );
+
       const data = await response.json();
 
-      if (!response.ok) {
-        throw new Error(data.error || "데이터를 가져오지 못했습니다.");
+      if (!response.ok || !data.success) {
+        throw new Error(data.error || "활동 기록을 가져오지 못했습니다.");
       }
 
-      setCities(data.cities || []);
-      setScannedAt(data.scannedAt || null);
-      setMessage(`성당 ${data.count ?? data.cities?.length ?? 0}개를 불러왔습니다.`);
+      setCities(data.data || []);
+      setPage(0);
+      setMessage(`활동 기록 ${data.count.toLocaleString("ko-KR")}개를 불러왔습니다.`);
     } catch (error) {
       setCities([]);
       setMessage(
-        error instanceof Error ? error.message : "알 수 없는 오류가 발생했습니다."
+        error instanceof Error ? error.message : "오류가 발생했습니다."
       );
     } finally {
       setLoading(false);
     }
   }
 
-  const sortedCities = [...cities].sort((a, b) => {
+  const filteredCities = cities.filter((city) => {
+    if (noAllianceOnly && city.alliance_tag?.trim()) {
+      return false;
+    }
+    return true;
+  });
+
+  const sortedCities = [...filteredCities].sort((a, b) => {
     if (originX !== "" && originY !== "") {
       const x = Number(originX);
       const y = Number(originY);
@@ -63,8 +99,28 @@ export default function Home() {
       const db = Math.hypot(b.x - x, b.y - y);
       return da - db;
     }
-    return (b.power || 0) - (a.power || 0);
+
+    return (Number(b.power) || 0) - (Number(a.power) || 0);
   });
+
+  const pageSize = 100;
+  const pageCount = Math.ceil(sortedCities.length / pageSize);
+  const pageCities = sortedCities.slice(
+    page * pageSize,
+    (page + 1) * pageSize
+  );
+
+  const activeCount = filteredCities.filter(
+    (city) => city.activity_detected
+  ).length;
+
+  const insufficientCount = filteredCities.filter(
+    (city) => getActivityStatus(city, days) === "기록 부족"
+  ).length;
+
+  const noTraceCount = filteredCities.filter(
+    (city) => getActivityStatus(city, days) === "활동 흔적 미확인"
+  ).length;
 
   return (
     <main className="container">
@@ -77,8 +133,8 @@ export default function Home() {
       </header>
 
       <section className="intro">
-        <h2>성당 탐색</h2>
-        <p>서버별 성당 위치와 정보를 확인하세요.</p>
+        <h2>성당 활동 탐색</h2>
+        <p>성당의 전투력 변화와 활동 흔적을 확인하세요.</p>
       </section>
 
       <section className="panel">
@@ -92,20 +148,28 @@ export default function Home() {
           inputMode="numeric"
         />
 
-        <label>미접속 기간</label>
+        <label>활동 비교 기간</label>
         <select
           value={inactiveDays}
           onChange={(e) => setInactiveDays(e.target.value)}
         >
-          <option value="3">3일 이상</option>
-          <option value="7">7일 이상</option>
-          <option value="14">14일 이상</option>
-          <option value="30">30일 이상</option>
+          <option value="3">최근 3일</option>
+          <option value="7">최근 7일</option>
+          <option value="14">최근 14일</option>
+          <option value="30">최근 30일</option>
         </select>
 
-        <p className="hint">
-          미접속 기간 필터는 연맹 접속 기록 연결 후 적용됩니다.
-        </p>
+        <label>
+          <input
+            type="checkbox"
+            checked={noAllianceOnly}
+            onChange={(e) => {
+              setNoAllianceOnly(e.target.checked);
+              setPage(0);
+            }}
+          />
+          무연맹 성당만 보기
+        </label>
 
         <h3>기준 좌표 (선택)</h3>
         <div className="coordinates">
@@ -124,48 +188,95 @@ export default function Home() {
         </div>
 
         <button onClick={handleSearch} disabled={loading}>
-          {loading ? "검색 중..." : "성당 검색"}
+          {loading ? "검색 중..." : "활동 기록 검색"}
         </button>
 
         {message && <p className="message">{message}</p>}
       </section>
 
       <section className="panel">
-        <h2>검색 결과 ({sortedCities.length}개)</h2>
+        <h2>활동 기록 요약</h2>
+        <p>검색 결과: {filteredCities.length.toLocaleString("ko-KR")}개</p>
+        <p>활동 흔적 확인: {activeCount.toLocaleString("ko-KR")}개</p>
+        <p>활동 흔적 미확인: {noTraceCount.toLocaleString("ko-KR")}개</p>
+        <p>기록 부족: {insufficientCount.toLocaleString("ko-KR")}개</p>
+        <p className="hint">
+          전투력 상승은 활동의 증거가 될 수 있습니다.
+          상승이 없더라도 미접속을 확정할 수는 없습니다.
+        </p>
+      </section>
 
-        {scannedAt && (
-          <p className="hint">
-            지도 스캔: {new Date(scannedAt * 1000).toLocaleString("ko-KR")}
-          </p>
-        )}
+      <section className="panel">
+        <h2>성당 목록 ({sortedCities.length.toLocaleString("ko-KR")}개)</h2>
 
         {sortedCities.length === 0 ? (
           <p className="empty">검색된 성당이 없습니다.</p>
         ) : (
-          <div style={{ overflowX: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse" }}>
-              <thead>
-                <tr>
-                  <th>닉네임</th>
-                  <th>좌표</th>
-                  <th>레벨</th>
-                  <th>전투력</th>
-                  <th>연맹</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sortedCities.map((city, index) => (
-                  <tr key={city.player_id ?? `${city.name}-${index}`}>
-                    <td>{city.name || "이름 없음"}</td>
-                    <td>{city.x}, {city.y}</td>
-                    <td>{city.level ?? "-"}</td>
-                    <td>{(city.power ?? 0).toLocaleString("ko-KR")}</td>
-                    <td>{city.alliance_tag || "-"}</td>
+          <>
+            <p className="hint">
+              {page + 1} / {Math.max(pageCount, 1)} 페이지 · 페이지당 100개
+            </p>
+
+            <div style={{ overflowX: "auto" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                <thead>
+                  <tr>
+                    <th>닉네임</th>
+                    <th>좌표</th>
+                    <th>레벨</th>
+                    <th>현재 전투력</th>
+                    <th>전투력 변화</th>
+                    <th>연맹</th>
+                    <th>활동 판정</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {pageCities.map((city) => {
+                    const difference =
+                      (Number(city.power) || 0) -
+                      (Number(city.previous_power) || 0);
+
+                    return (
+                      <tr key={city.player_id}>
+                        <td>{city.name || "이름 없음"}</td>
+                        <td>{city.x}, {city.y}</td>
+                        <td>{city.level ?? "-"}</td>
+                        <td>
+                          {(Number(city.power) || 0).toLocaleString("ko-KR")}
+                        </td>
+                        <td>
+                          {difference > 0 ? "+" : ""}
+                          {difference.toLocaleString("ko-KR")}
+                        </td>
+                        <td>{city.alliance_tag || "무연맹"}</td>
+                        <td>{getActivityStatus(city, days)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div style={{
+              display: "flex",
+              justifyContent: "center",
+              gap: "12px",
+              marginTop: "16px"
+            }}>
+              <button
+                onClick={() => setPage((p) => Math.max(0, p - 1))}
+                disabled={page === 0}
+              >
+                이전
+              </button>
+              <button
+                onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
+                disabled={page >= pageCount - 1}
+              >
+                다음
+              </button>
+            </div>
+          </>
         )}
       </section>
 
