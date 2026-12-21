@@ -30,10 +30,10 @@ function getActivityStatus(city: City, days: number) {
   const last = new Date(city.last_seen).getTime();
   const observedDays = (last - first) / (1000 * 60 * 60 * 24);
 
-  if (observedDays < days) {
-    return "기록 부족";
-  }
-
+  // 48시간 미만의 관측 기록은 판정하기에 부족한 것으로 처리합니다.
+if (observedDays < 2) {
+  return "기록 부족";
+}
   return "활동 흔적 미확인";
 }
 
