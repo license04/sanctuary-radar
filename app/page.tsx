@@ -19,22 +19,28 @@ type City = {
 
 function getActivityStatus(city: City, days: number) {
   if (city.activity_detected) {
-    return "활동 흔적 확인";
+    return "전투력 상승 확인";
   }
 
   if (!city.first_seen || !city.last_seen) {
-    return "기록 부족";
+    return "관찰 기록 부족";
   }
 
   const first = new Date(city.first_seen).getTime();
   const last = new Date(city.last_seen).getTime();
-  const observedDays = (last - first) / (1000 * 60 * 60 * 24);
 
-  // 48시간 미만의 관측 기록은 판정하기에 부족한 것으로 처리합니다.
-if (observedDays < 2) {
-  return "기록 부족";
-}
-  return "활동 흔적 미확인";
+  if (!Number.isFinite(first) || !Number.isFinite(last)) {
+    return "관찰 기록 부족";
+  }
+
+  const observedHours = (last - first) / (1000 * 60 * 60);
+  const requiredHours = days * 24;
+
+  if (observedHours < requiredHours) {
+    return "관찰 기록 부족";
+  }
+
+  return "전투력 상승 없음";
 }
 
 export default function Home() {
@@ -57,7 +63,7 @@ export default function Home() {
     }
 
     setLoading(true);
-    setMessage("활동 기록을 불러오는 중입니다.");
+    setMessage("성당 기록을 불러오는 중입니다.");
 
     try {
       const response = await fetch(
@@ -68,12 +74,14 @@ export default function Home() {
       const data = await response.json();
 
       if (!response.ok || !data.success) {
-        throw new Error(data.error || "활동 기록을 가져오지 못했습니다.");
+        throw new Error(data.error || "기록을 가져오지 못했습니다.");
       }
 
       setCities(data.data || []);
       setPage(0);
-      setMessage(`활동 기록 ${data.count.toLocaleString("ko-KR")}개를 불러왔습니다.`);
+      setMessage(
+        `성당 기록 ${data.count.toLocaleString("ko-KR")}개를 불러왔습니다.`
+      );
     } catch (error) {
       setCities([]);
       setMessage(
@@ -110,56 +118,152 @@ export default function Home() {
     (page + 1) * pageSize
   );
 
-  const activeCount = filteredCities.filter(
-    (city) => city.activity_detected
+  const increasedCount = filteredCities.filter(
+    (city) => getActivityStatus(city, days) === "전투력 상승 확인"
+  ).length;
+
+  const noIncreaseCount = filteredCities.filter(
+    (city) => getActivityStatus(city, days) === "전투력 상승 없음"
   ).length;
 
   const insufficientCount = filteredCities.filter(
-    (city) => getActivityStatus(city, days) === "기록 부족"
+    (city) => getActivityStatus(city, days) === "관찰 기록 부족"
   ).length;
 
-  const noTraceCount = filteredCities.filter(
-    (city) => getActivityStatus(city, days) === "활동 흔적 미확인"
-  ).length;
+  const cardStyle = {
+    background: "#172337",
+    border: "1px solid #293b54",
+    borderRadius: "14px",
+    padding: "16px",
+    minWidth: 0,
+  } as const;
+
+  const inputStyle = {
+    width: "100%",
+    padding: "12px",
+    borderRadius: "9px",
+    border: "1px solid #40516a",
+    background: "#0e1929",
+    color: "#edf2f7",
+    marginTop: "6px",
+    boxSizing: "border-box" as const,
+  };
+
+  const buttonStyle = {
+    padding: "12px 18px",
+    border: "none",
+    borderRadius: "9px",
+    background: "#3978c6",
+    color: "white",
+    fontWeight: 700,
+    cursor: "pointer",
+  } as const;
+
+  const thStyle = {
+    padding: "12px 10px",
+    textAlign: "left" as const,
+    background: "#203149",
+    color: "#cbd8e8",
+    whiteSpace: "nowrap" as const,
+    fontSize: "13px",
+  };
+
+  const tdStyle = {
+    padding: "12px 10px",
+    borderBottom: "1px solid #293b54",
+    whiteSpace: "nowrap" as const,
+    fontSize: "13px",
+  };
 
   return (
-    <main className="container">
-      <header className="header">
-        <div className="logo">🏰</div>
+    <main
+      style={{
+        maxWidth: "1100px",
+        margin: "0 auto",
+        padding: "20px 14px 40px",
+        color: "#edf2f7",
+      }}
+    >
+      <header
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "12px",
+          padding: "12px 0 24px",
+        }}
+      >
+        <div style={{ fontSize: "36px" }}>🏰</div>
         <div>
-          <h1>성당 레이더</h1>
-          <p>SANCTUARY RADAR</p>
+          <h1 style={{ margin: 0, fontSize: "25px" }}>성당 레이더</h1>
+          <p
+            style={{
+              margin: "4px 0 0",
+              color: "#91a5bf",
+              fontSize: "11px",
+              letterSpacing: "2px",
+            }}
+          >
+            SANCTUARY RADAR
+          </p>
         </div>
       </header>
 
-      <section className="intro">
-        <h2>성당 활동 탐색</h2>
-        <p>성당의 전투력 변화와 활동 흔적을 확인하세요.</p>
+      <section style={{ marginBottom: "20px" }}>
+        <h2 style={{ margin: "0 0 6px", fontSize: "21px" }}>
+          성당 활동 탐색
+        </h2>
+        <p style={{ margin: 0, color: "#a8b8cc", fontSize: "14px" }}>
+          성당의 전투력 변화와 관찰 기록을 비교합니다.
+        </p>
       </section>
 
-      <section className="panel">
-        <h2>검색 조건</h2>
+      <section style={{ ...cardStyle, marginBottom: "18px" }}>
+        <h2 style={{ margin: "0 0 16px", fontSize: "17px" }}>
+          검색 조건
+        </h2>
 
-        <label>서버 번호</label>
-        <input
-          value={server}
-          onChange={(e) => setServer(e.target.value)}
-          placeholder="예: 271"
-          inputMode="numeric"
-        />
-
-        <label>활동 비교 기간</label>
-        <select
-          value={inactiveDays}
-          onChange={(e) => setInactiveDays(e.target.value)}
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))",
+            gap: "14px",
+          }}
         >
-          <option value="3">최근 3일</option>
-          <option value="7">최근 7일</option>
-          <option value="14">최근 14일</option>
-          <option value="30">최근 30일</option>
-        </select>
+          <label style={{ fontSize: "13px", color: "#cbd8e8" }}>
+            서버 번호
+            <input
+              style={inputStyle}
+              value={server}
+              onChange={(e) => setServer(e.target.value)}
+              placeholder="예: 271"
+              inputMode="numeric"
+            />
+          </label>
 
-        <label>
+          <label style={{ fontSize: "13px", color: "#cbd8e8" }}>
+            비교 기간
+            <select
+              style={inputStyle}
+              value={inactiveDays}
+              onChange={(e) => setInactiveDays(e.target.value)}
+            >
+              <option value="3">최근 3일</option>
+              <option value="7">최근 7일</option>
+              <option value="14">최근 14일</option>
+              <option value="30">최근 30일</option>
+            </select>
+          </label>
+        </div>
+
+        <label
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "8px",
+            marginTop: "16px",
+            fontSize: "14px",
+          }}
+        >
           <input
             type="checkbox"
             checked={noAllianceOnly}
@@ -171,85 +275,221 @@ export default function Home() {
           무연맹 성당만 보기
         </label>
 
-        <h3>기준 좌표 (선택)</h3>
-        <div className="coordinates">
-          <input
-            value={originX}
-            onChange={(e) => setOriginX(e.target.value)}
-            placeholder="X 좌표"
-            inputMode="numeric"
-          />
-          <input
-            value={originY}
-            onChange={(e) => setOriginY(e.target.value)}
-            placeholder="Y 좌표"
-            inputMode="numeric"
-          />
+        <div style={{ marginTop: "18px" }}>
+          <h3 style={{ margin: "0 0 10px", fontSize: "14px" }}>
+            기준 좌표 (선택)
+          </h3>
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "1fr 1fr",
+              gap: "10px",
+            }}
+          >
+            <input
+              style={{ ...inputStyle, marginTop: 0 }}
+              value={originX}
+              onChange={(e) => setOriginX(e.target.value)}
+              placeholder="X 좌표"
+              inputMode="numeric"
+            />
+            <input
+              style={{ ...inputStyle, marginTop: 0 }}
+              value={originY}
+              onChange={(e) => setOriginY(e.target.value)}
+              placeholder="Y 좌표"
+              inputMode="numeric"
+            />
+          </div>
+
+          <p
+            style={{
+              margin: "7px 0 0",
+              color: "#91a5bf",
+              fontSize: "12px",
+            }}
+          >
+            좌표를 입력하면 가까운 성당부터 표시합니다.
+          </p>
         </div>
 
-        <button onClick={handleSearch} disabled={loading}>
-          {loading ? "검색 중..." : "활동 기록 검색"}
+        <button
+          style={{ ...buttonStyle, width: "100%", marginTop: "18px" }}
+          onClick={handleSearch}
+          disabled={loading}
+        >
+          {loading ? "검색 중..." : "성당 기록 검색"}
         </button>
 
-        {message && <p className="message">{message}</p>}
+        {message && (
+          <p
+            style={{
+              margin: "12px 0 0",
+              color: "#a9c9ef",
+              fontSize: "13px",
+            }}
+          >
+            {message}
+          </p>
+        )}
       </section>
 
-      <section className="panel">
-        <h2>활동 기록 요약</h2>
-        <p>검색 결과: {filteredCities.length.toLocaleString("ko-KR")}개</p>
-        <p>활동 흔적 확인: {activeCount.toLocaleString("ko-KR")}개</p>
-        <p>활동 흔적 미확인: {noTraceCount.toLocaleString("ko-KR")}개</p>
-        <p>기록 부족: {insufficientCount.toLocaleString("ko-KR")}개</p>
-        <p className="hint">
-          전투력 상승은 활동의 증거가 될 수 있습니다.
-          상승이 없더라도 미접속을 확정할 수는 없습니다.
+      <section style={{ ...cardStyle, marginBottom: "18px" }}>
+        <h2 style={{ margin: "0 0 14px", fontSize: "17px" }}>
+          검색 결과 요약
+        </h2>
+
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+            gap: "10px",
+          }}
+        >
+          <div style={{ ...cardStyle, background: "#203149" }}>
+            <p style={{ margin: 0, color: "#a8b8cc", fontSize: "12px" }}>
+              전체 검색 결과
+            </p>
+            <strong style={{ display: "block", marginTop: "8px", fontSize: "25px" }}>
+              {filteredCities.length.toLocaleString("ko-KR")}
+            </strong>
+          </div>
+
+          <div style={{ ...cardStyle, borderColor: "#287b62" }}>
+            <p style={{ margin: 0, color: "#83d9b6", fontSize: "12px" }}>
+              전투력 상승 확인
+            </p>
+            <strong style={{ display: "block", marginTop: "8px", fontSize: "25px" }}>
+              {increasedCount.toLocaleString("ko-KR")}
+            </strong>
+          </div>
+
+          <div style={{ ...cardStyle, borderColor: "#9a7440" }}>
+            <p style={{ margin: 0, color: "#e5bd78", fontSize: "12px" }}>
+              전투력 상승 없음
+            </p>
+            <strong style={{ display: "block", marginTop: "8px", fontSize: "25px" }}>
+              {noIncreaseCount.toLocaleString("ko-KR")}
+            </strong>
+          </div>
+
+          <div style={{ ...cardStyle, borderColor: "#536b91" }}>
+            <p style={{ margin: 0, color: "#a9c5ee", fontSize: "12px" }}>
+              관찰 기록 부족
+            </p>
+            <strong style={{ display: "block", marginTop: "8px", fontSize: "25px" }}>
+              {insufficientCount.toLocaleString("ko-KR")}
+            </strong>
+          </div>
+        </div>
+
+        <p
+          style={{
+            margin: "14px 0 0",
+            padding: "11px",
+            borderRadius: "8px",
+            background: "#101c2c",
+            color: "#a8b8cc",
+            fontSize: "12px",
+            lineHeight: 1.7,
+          }}
+        >
+          전투력 상승은 활동 흔적을 보여주는 단서입니다.
+          전투력 상승이 없더라도 미접속을 확정할 수는 없습니다.
+          선택한 검색 기간만큼 관찰되지 않은 성당은 관찰 기록 부족으로 분류합니다.
         </p>
       </section>
 
-      <section className="panel">
-        <h2>성당 목록 ({sortedCities.length.toLocaleString("ko-KR")}개)</h2>
+      <section style={{ ...cardStyle, marginBottom: "18px" }}>
+        <h2 style={{ margin: "0 0 12px", fontSize: "17px" }}>
+          성당 목록 ({sortedCities.length.toLocaleString("ko-KR")}개)
+        </h2>
 
         {sortedCities.length === 0 ? (
-          <p className="empty">검색된 성당이 없습니다.</p>
+          <p style={{ color: "#91a5bf", fontSize: "14px" }}>
+            검색된 성당이 없습니다.
+          </p>
         ) : (
           <>
-            <p className="hint">
+            <p
+              style={{
+                margin: "0 0 12px",
+                color: "#91a5bf",
+                fontSize: "12px",
+              }}
+            >
               {page + 1} / {Math.max(pageCount, 1)} 페이지 · 페이지당 100개
             </p>
 
             <div style={{ overflowX: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse" }}>
+              <table
+                style={{
+                  width: "100%",
+                  borderCollapse: "collapse",
+                  minWidth: "760px",
+                }}
+              >
                 <thead>
                   <tr>
-                    <th>닉네임</th>
-                    <th>좌표</th>
-                    <th>레벨</th>
-                    <th>현재 전투력</th>
-                    <th>전투력 변화</th>
-                    <th>연맹</th>
-                    <th>활동 판정</th>
+                    <th style={thStyle}>닉네임</th>
+                    <th style={thStyle}>좌표</th>
+                    <th style={thStyle}>레벨</th>
+                    <th style={thStyle}>현재 전투력</th>
+                    <th style={thStyle}>전투력 변화</th>
+                    <th style={thStyle}>연맹</th>
+                    <th style={thStyle}>판정</th>
                   </tr>
                 </thead>
+
                 <tbody>
                   {pageCities.map((city) => {
                     const difference =
                       (Number(city.power) || 0) -
                       (Number(city.previous_power) || 0);
 
+                    const status = getActivityStatus(city, days);
+
                     return (
                       <tr key={city.player_id}>
-                        <td>{city.name || "이름 없음"}</td>
-                        <td>{city.x}, {city.y}</td>
-                        <td>{city.level ?? "-"}</td>
-                        <td>
+                        <td style={tdStyle}>
+                          {city.name || "이름 없음"}
+                        </td>
+                        <td style={tdStyle}>
+                          {city.x}, {city.y}
+                        </td>
+                        <td style={tdStyle}>
+                          {city.level ?? "-"}
+                        </td>
+                        <td style={tdStyle}>
                           {(Number(city.power) || 0).toLocaleString("ko-KR")}
                         </td>
-                        <td>
+                        <td
+                          style={{
+                            ...tdStyle,
+                            color: difference > 0 ? "#83d9b6" : "#cbd8e8",
+                          }}
+                        >
                           {difference > 0 ? "+" : ""}
                           {difference.toLocaleString("ko-KR")}
                         </td>
-                        <td>{city.alliance_tag || "무연맹"}</td>
-                        <td>{getActivityStatus(city, days)}</td>
+                        <td style={tdStyle}>
+                          {city.alliance_tag || "무연맹"}
+                        </td>
+                        <td
+                          style={{
+                            ...tdStyle,
+                            color:
+                              status === "전투력 상승 확인"
+                                ? "#83d9b6"
+                                : status === "전투력 상승 없음"
+                                  ? "#e5bd78"
+                                  : "#a9c5ee",
+                            fontWeight: 700,
+                          }}
+                        >
+                          {status}
+                        </td>
                       </tr>
                     );
                   })}
@@ -257,19 +497,29 @@ export default function Home() {
               </table>
             </div>
 
-            <div style={{
-              display: "flex",
-              justifyContent: "center",
-              gap: "12px",
-              marginTop: "16px"
-            }}>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "center",
+                alignItems: "center",
+                gap: "14px",
+                marginTop: "18px",
+              }}
+            >
               <button
+                style={buttonStyle}
                 onClick={() => setPage((p) => Math.max(0, p - 1))}
                 disabled={page === 0}
               >
                 이전
               </button>
+
+              <span style={{ color: "#a8b8cc", fontSize: "13px" }}>
+                {page + 1} / {Math.max(pageCount, 1)}
+              </span>
+
               <button
+                style={buttonStyle}
                 onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
                 disabled={page >= pageCount - 1}
               >
@@ -280,19 +530,62 @@ export default function Home() {
         )}
       </section>
 
-      <section className="panel">
-        <h2>성당 내부 창고 자원</h2>
-        <div className="resources">
-          <div>🪵 목재 <strong>확인 대기</strong></div>
-          <div>🌿 약재 <strong>확인 대기</strong></div>
-          <div>🍖 식량 <strong>확인 대기</strong></div>
+      <section style={cardStyle}>
+        <h2 style={{ margin: "0 0 14px", fontSize: "17px" }}>
+          성당 내부 창고 자원
+        </h2>
+
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+            gap: "8px",
+            textAlign: "center",
+          }}
+        >
+          <div style={{ background: "#203149", padding: "12px 4px", borderRadius: "9px" }}>
+            🪵 목재
+            <strong style={{ display: "block", marginTop: "6px", fontSize: "12px" }}>
+              확인 대기
+            </strong>
+          </div>
+
+          <div style={{ background: "#203149", padding: "12px 4px", borderRadius: "9px" }}>
+            🌿 약재
+            <strong style={{ display: "block", marginTop: "6px", fontSize: "12px" }}>
+              확인 대기
+            </strong>
+          </div>
+
+          <div style={{ background: "#203149", padding: "12px 4px", borderRadius: "9px" }}>
+            🍖 식량
+            <strong style={{ display: "block", marginTop: "6px", fontSize: "12px" }}>
+              확인 대기
+            </strong>
+          </div>
         </div>
-        <p className="hint">
+
+        <p
+          style={{
+            margin: "12px 0 0",
+            color: "#91a5bf",
+            fontSize: "12px",
+          }}
+        >
           내부 창고 자원량은 API 제공 여부를 확인해야 합니다.
         </p>
       </section>
 
-      <footer>SANCTUARY RADAR · Independent Project</footer>
+      <footer
+        style={{
+          padding: "24px 0 8px",
+          textAlign: "center",
+          color: "#71849e",
+          fontSize: "11px",
+        }}
+      >
+        SANCTUARY RADAR · Independent Project
+      </footer>
     </main>
   );
 }
