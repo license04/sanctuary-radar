@@ -53,6 +53,7 @@ export default function Home() {
   const [cities, setCities] = useState<City[]>([]);
   const [noAllianceOnly, setNoAllianceOnly] = useState(false);
   const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(10);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -141,7 +142,6 @@ export default function Home() {
     return (Number(b.power) || 0) - (Number(a.power) || 0);
   });
 
-  const pageSize = 100;
   const pageCount = Math.ceil(sortedCities.length / pageSize);
 
   const pageCities = sortedCities.slice(
@@ -521,15 +521,57 @@ export default function Home() {
           </label>
         </div>
 
-        <p
+        <div
           style={{
-            margin: "0 0 12px",
-            color: "#91a5bf",
-            fontSize: "12px",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "12px",
+            flexWrap: "wrap",
+            marginBottom: "12px",
           }}
         >
-          {activeTab} · {sortedCities.length.toLocaleString("ko-KR")}개
-        </p>
+          <p
+            style={{
+              margin: 0,
+              color: "#91a5bf",
+              fontSize: "12px",
+            }}
+          >
+            {activeTab} · {sortedCities.length.toLocaleString("ko-KR")}개
+          </p>
+
+          <label
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "8px",
+              color: "#cbd8e8",
+              fontSize: "13px",
+            }}
+          >
+            페이지당 표시
+            <select
+              style={{
+                padding: "8px 10px",
+                borderRadius: "8px",
+                border: "1px solid #40516a",
+                background: "#0e1929",
+                color: "#edf2f7",
+              }}
+              value={pageSize}
+              onChange={(e) => {
+                setPageSize(Number(e.target.value));
+                setPage(0);
+              }}
+            >
+              <option value={10}>10개</option>
+              <option value={30}>30개</option>
+              <option value={50}>50개</option>
+              <option value={100}>100개</option>
+            </select>
+          </label>
+        </div>
 
         {sortedCities.length === 0 ? (
           <p style={{ color: "#91a5bf", fontSize: "14px" }}>
@@ -544,7 +586,7 @@ export default function Home() {
                 fontSize: "12px",
               }}
             >
-              {page + 1} / {Math.max(pageCount, 1)} 페이지 · 페이지당 100개
+              {page + 1} / {Math.max(pageCount, 1)} 페이지 · 페이지당 {pageSize}개
             </p>
 
             <div style={{ overflowX: "auto" }}>
