@@ -17,10 +17,15 @@ type City = {
   activity_detected: boolean;
 };
 
-function getActivityStatus(city: City, days: number) {
-  if (city.activity_detected) {
-    return "전투력 상승 확인";
-  }
+type Status =
+  | "전투력 상승 확인"
+  | "전투력 상승 없음"
+  | "관찰 기록 부족";
+
+type Tab = "전체" | Status;
+
+function getActivityStatus(city: City, days: number): Status {
+  if (city.activity_detected) return "전투력 상승 확인";
 
   if (!city.first_seen || !city.last_seen) {
     return "관찰 기록 부족";
@@ -34,13 +39,10 @@ function getActivityStatus(city: City, days: number) {
   }
 
   const observedHours = (last - first) / (1000 * 60 * 60);
-  const requiredHours = days * 24;
 
-  if (observedHours < requiredHours) {
-    return "관찰 기록 부족";
-  }
-
-  return "전투력 상승 없음";
+  return observedHours < days * 24
+    ? "관찰 기록 부족"
+    : "전투력 상승 없음";
 }
 
 export default function Home() {
@@ -53,6 +55,10 @@ export default function Home() {
   const [page, setPage] = useState(0);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
+
+  const [activeTab, setActiveTab] = useState<Tab>("전체");
+  const [showLevel, setShowLevel] = useState(false);
+  const [showPower, setShowPower] = useState(false);
 
   const days = Number(inactiveDays);
 
@@ -79,11 +85,14 @@ export default function Home() {
 
       setCities(data.data || []);
       setPage(0);
+      setActiveTab("전체");
       setMessage(
         `성당 기록 ${data.count.toLocaleString("ko-KR")}개를 불러왔습니다.`
       );
     } catch (error) {
       setCities([]);
+      setPage(0);
+      setActiveTab("전체");
       setMessage(
         error instanceof Error ? error.message : "오류가 발생했습니다."
       );
@@ -99,25 +108,6 @@ export default function Home() {
     return true;
   });
 
-  const sortedCities = [...filteredCities].sort((a, b) => {
-    if (originX !== "" && originY !== "") {
-      const x = Number(originX);
-      const y = Number(originY);
-      const da = Math.hypot(a.x - x, a.y - y);
-      const db = Math.hypot(b.x - x, b.y - y);
-      return da - db;
-    }
-
-    return (Number(b.power) || 0) - (Number(a.power) || 0);
-  });
-
-  const pageSize = 100;
-  const pageCount = Math.ceil(sortedCities.length / pageSize);
-  const pageCities = sortedCities.slice(
-    page * pageSize,
-    (page + 1) * pageSize
-  );
-
   const increasedCount = filteredCities.filter(
     (city) => getActivityStatus(city, days) === "전투력 상승 확인"
   ).length;
@@ -129,6 +119,35 @@ export default function Home() {
   const insufficientCount = filteredCities.filter(
     (city) => getActivityStatus(city, days) === "관찰 기록 부족"
   ).length;
+
+  const tabCities = filteredCities.filter((city) => {
+    return (
+      activeTab === "전체" ||
+      getActivityStatus(city, days) === activeTab
+    );
+  });
+
+  const sortedCities = [...tabCities].sort((a, b) => {
+    if (originX !== "" && originY !== "") {
+      const x = Number(originX);
+      const y = Number(originY);
+
+      const da = Math.hypot(a.x - x, a.y - y);
+      const db = Math.hypot(b.x - x, b.y - y);
+
+      return da - db;
+    }
+
+    return (Number(b.power) || 0) - (Number(a.power) || 0);
+  });
+
+  const pageSize = 100;
+  const pageCount = Math.ceil(sortedCities.length / pageSize);
+
+  const pageCities = sortedCities.slice(
+    page * pageSize,
+    (page + 1) * pageSize
+  );
 
   const cardStyle = {
     background: "#172337",
@@ -174,6 +193,13 @@ export default function Home() {
     whiteSpace: "nowrap" as const,
     fontSize: "13px",
   };
+
+  const tabs: { label: Tab; count: number }[] = [
+    { label: "전체", count: filteredCities.length },
+    { label: "전투력 상승 확인", count: increasedCount },
+    { label: "전투력 상승 없음", count: noIncreaseCount },
+    { label: "관찰 기록 부족", count: insufficientCount },
+  ];
 
   return (
     <main
@@ -402,13 +428,112 @@ export default function Home() {
       </section>
 
       <section style={{ ...cardStyle, marginBottom: "18px" }}>
-        <h2 style={{ margin: "0 0 12px", fontSize: "17px" }}>
-          성당 목록 ({sortedCities.length.toLocaleString("ko-KR")}개)
+        <h2 style={{ margin: "0 0 14px", fontSize: "17px" }}>
+          성당 목록
         </h2>
+
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+            gap: "8px",
+            marginBottom: "16px",
+          }}
+        >
+          {tabs.map((tab) => {
+            const selected = activeTab === tab.label;
+
+            return (
+              <button
+                key={tab.label}
+                onClick={() => {
+                  setActiveTab(tab.label);
+                  setPage(0);
+                }}
+                style={{
+                  padding: "12px 8px",
+                  borderRadius: "9px",
+                  border: selected
+                    ? "1px solid #70a9ee"
+                    : "1px solid #40516a",
+                  background: selected ? "#294d78" : "#101c2c",
+                  color: selected ? "#ffffff" : "#b8c7da",
+                  fontSize: "12px",
+                  fontWeight: selected ? 700 : 500,
+                  cursor: "pointer",
+                  textAlign: "center",
+                }}
+              >
+                <span style={{ display: "block" }}>{tab.label}</span>
+                <strong style={{ display: "block", marginTop: "5px", fontSize: "17px" }}>
+                  {tab.count.toLocaleString("ko-KR")}
+                </strong>
+              </button>
+            );
+          })}
+        </div>
+
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: "14px",
+            padding: "12px",
+            borderRadius: "9px",
+            background: "#101c2c",
+            marginBottom: "14px",
+          }}
+        >
+          <span style={{ width: "100%", color: "#a8b8cc", fontSize: "12px" }}>
+            추가 표시 항목
+          </span>
+
+          <label
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "7px",
+              fontSize: "13px",
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={showLevel}
+              onChange={(e) => setShowLevel(e.target.checked)}
+            />
+            레벨 표시
+          </label>
+
+          <label
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "7px",
+              fontSize: "13px",
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={showPower}
+              onChange={(e) => setShowPower(e.target.checked)}
+            />
+            현재 전투력 표시
+          </label>
+        </div>
+
+        <p
+          style={{
+            margin: "0 0 12px",
+            color: "#91a5bf",
+            fontSize: "12px",
+          }}
+        >
+          {activeTab} · {sortedCities.length.toLocaleString("ko-KR")}개
+        </p>
 
         {sortedCities.length === 0 ? (
           <p style={{ color: "#91a5bf", fontSize: "14px" }}>
-            검색된 성당이 없습니다.
+            해당 상태의 성당이 없습니다.
           </p>
         ) : (
           <>
@@ -427,15 +552,16 @@ export default function Home() {
                 style={{
                   width: "100%",
                   borderCollapse: "collapse",
-                  minWidth: "760px",
+                  minWidth: "600px",
                 }}
               >
                 <thead>
                   <tr>
                     <th style={thStyle}>닉네임</th>
-                    <th style={thStyle}>좌표</th>
-                    <th style={thStyle}>레벨</th>
-                    <th style={thStyle}>현재 전투력</th>
+                    <th style={thStyle}>X 좌표</th>
+                    <th style={thStyle}>Y 좌표</th>
+                    {showLevel && <th style={thStyle}>레벨</th>}
+                    {showPower && <th style={thStyle}>현재 전투력</th>}
                     <th style={thStyle}>전투력 변화</th>
                     <th style={thStyle}>연맹</th>
                     <th style={thStyle}>판정</th>
@@ -455,15 +581,21 @@ export default function Home() {
                         <td style={tdStyle}>
                           {city.name || "이름 없음"}
                         </td>
-                        <td style={tdStyle}>
-                          {city.x}, {city.y}
-                        </td>
-                        <td style={tdStyle}>
-                          {city.level ?? "-"}
-                        </td>
-                        <td style={tdStyle}>
-                          {(Number(city.power) || 0).toLocaleString("ko-KR")}
-                        </td>
+                        <td style={tdStyle}>{city.x}</td>
+                        <td style={tdStyle}>{city.y}</td>
+
+                        {showLevel && (
+                          <td style={tdStyle}>
+                            {city.level ?? "-"}
+                          </td>
+                        )}
+
+                        {showPower && (
+                          <td style={tdStyle}>
+                            {(Number(city.power) || 0).toLocaleString("ko-KR")}
+                          </td>
+                        )}
+
                         <td
                           style={{
                             ...tdStyle,
@@ -473,9 +605,11 @@ export default function Home() {
                           {difference > 0 ? "+" : ""}
                           {difference.toLocaleString("ko-KR")}
                         </td>
+
                         <td style={tdStyle}>
                           {city.alliance_tag || "무연맹"}
                         </td>
+
                         <td
                           style={{
                             ...tdStyle,
