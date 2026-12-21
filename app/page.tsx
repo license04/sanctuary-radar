@@ -60,8 +60,25 @@ export default function Home() {
   const [activeTab, setActiveTab] = useState<Tab>("전체");
   const [showLevel, setShowLevel] = useState(false);
   const [showPower, setShowPower] = useState(false);
+  const [copiedCoordinate, setCopiedCoordinate] = useState("");
 
   const days = Number(inactiveDays);
+
+  async function copyCoordinate(
+    axis: "X" | "Y",
+    value: number,
+    playerId: string
+  ) {
+    try {
+      await navigator.clipboard.writeText(String(value));
+      setCopiedCoordinate(`${playerId}-${axis}`);
+      window.setTimeout(() => setCopiedCoordinate(""), 1500);
+    } catch {
+      setMessage(
+        "좌표 복사에 실패했습니다. 브라우저의 클립보드 권한을 확인해 주세요."
+      );
+    }
+  }
 
   async function handleSearch() {
     if (!server.trim() || !/^\d{1,5}$/.test(server.trim())) {
@@ -150,8 +167,8 @@ export default function Home() {
   );
 
   const cardStyle = {
-    background: "#172337",
-    border: "1px solid #293b54",
+    background: "#ffffff",
+    border: "1px solid #e2e8f0",
     borderRadius: "14px",
     padding: "16px",
     minWidth: 0,
@@ -161,9 +178,9 @@ export default function Home() {
     width: "100%",
     padding: "12px",
     borderRadius: "9px",
-    border: "1px solid #40516a",
-    background: "#0e1929",
-    color: "#edf2f7",
+    border: "1px solid #cbd5e1",
+    background: "#f8fafc",
+    color: "#1e293b",
     marginTop: "6px",
     boxSizing: "border-box" as const,
   };
@@ -181,15 +198,15 @@ export default function Home() {
   const thStyle = {
     padding: "12px 10px",
     textAlign: "left" as const,
-    background: "#203149",
-    color: "#cbd8e8",
+    background: "#f1f5f9",
+    color: "#334155",
     whiteSpace: "nowrap" as const,
     fontSize: "13px",
   };
 
   const tdStyle = {
     padding: "12px 10px",
-    borderBottom: "1px solid #293b54",
+    borderBottom: "1px solid #e2e8f0",
     whiteSpace: "nowrap" as const,
     fontSize: "13px",
   };
@@ -207,7 +224,7 @@ export default function Home() {
         maxWidth: "1100px",
         margin: "0 auto",
         padding: "20px 14px 40px",
-        color: "#edf2f7",
+        color: "#1e293b",
       }}
     >
       <header
@@ -224,7 +241,7 @@ export default function Home() {
           <p
             style={{
               margin: "4px 0 0",
-              color: "#91a5bf",
+              color: "#64748b",
               fontSize: "11px",
               letterSpacing: "2px",
             }}
@@ -238,7 +255,7 @@ export default function Home() {
         <h2 style={{ margin: "0 0 6px", fontSize: "21px" }}>
           성당 활동 탐색
         </h2>
-        <p style={{ margin: 0, color: "#a8b8cc", fontSize: "14px" }}>
+        <p style={{ margin: 0, color: "#64748b", fontSize: "14px" }}>
           성당의 전투력 변화와 관찰 기록을 비교합니다.
         </p>
       </section>
@@ -255,7 +272,7 @@ export default function Home() {
             gap: "14px",
           }}
         >
-          <label style={{ fontSize: "13px", color: "#cbd8e8" }}>
+          <label style={{ fontSize: "13px", color: "#334155" }}>
             서버 번호
             <input
               style={inputStyle}
@@ -266,7 +283,7 @@ export default function Home() {
             />
           </label>
 
-          <label style={{ fontSize: "13px", color: "#cbd8e8" }}>
+          <label style={{ fontSize: "13px", color: "#334155" }}>
             비교 기간
             <select
               style={inputStyle}
@@ -332,7 +349,7 @@ export default function Home() {
           <p
             style={{
               margin: "7px 0 0",
-              color: "#91a5bf",
+              color: "#64748b",
               fontSize: "12px",
             }}
           >
@@ -352,7 +369,7 @@ export default function Home() {
           <p
             style={{
               margin: "12px 0 0",
-              color: "#a9c9ef",
+              color: "#2563eb",
               fontSize: "13px",
             }}
           >
@@ -373,8 +390,8 @@ export default function Home() {
             gap: "10px",
           }}
         >
-          <div style={{ ...cardStyle, background: "#203149" }}>
-            <p style={{ margin: 0, color: "#a8b8cc", fontSize: "12px" }}>
+          <div style={{ ...cardStyle, background: "#f1f5f9" }}>
+            <p style={{ margin: 0, color: "#64748b", fontSize: "12px" }}>
               전체 검색 결과
             </p>
             <strong style={{ display: "block", marginTop: "8px", fontSize: "25px" }}>
@@ -382,8 +399,8 @@ export default function Home() {
             </strong>
           </div>
 
-          <div style={{ ...cardStyle, borderColor: "#287b62" }}>
-            <p style={{ margin: 0, color: "#83d9b6", fontSize: "12px" }}>
+          <div style={{ ...cardStyle, borderColor: "#86efac" }}>
+            <p style={{ margin: 0, color: "#15803d", fontSize: "12px" }}>
               전투력 상승 확인
             </p>
             <strong style={{ display: "block", marginTop: "8px", fontSize: "25px" }}>
@@ -391,8 +408,8 @@ export default function Home() {
             </strong>
           </div>
 
-          <div style={{ ...cardStyle, borderColor: "#9a7440" }}>
-            <p style={{ margin: 0, color: "#e5bd78", fontSize: "12px" }}>
+          <div style={{ ...cardStyle, borderColor: "#fcd34d" }}>
+            <p style={{ margin: 0, color: "#a16207", fontSize: "12px" }}>
               전투력 상승 없음
             </p>
             <strong style={{ display: "block", marginTop: "8px", fontSize: "25px" }}>
@@ -400,8 +417,8 @@ export default function Home() {
             </strong>
           </div>
 
-          <div style={{ ...cardStyle, borderColor: "#536b91" }}>
-            <p style={{ margin: 0, color: "#a9c5ee", fontSize: "12px" }}>
+          <div style={{ ...cardStyle, borderColor: "#cbd5e1" }}>
+            <p style={{ margin: 0, color: "#475569", fontSize: "12px" }}>
               관찰 기록 부족
             </p>
             <strong style={{ display: "block", marginTop: "8px", fontSize: "25px" }}>
@@ -415,8 +432,8 @@ export default function Home() {
             margin: "14px 0 0",
             padding: "11px",
             borderRadius: "8px",
-            background: "#101c2c",
-            color: "#a8b8cc",
+            background: "#f8fafc",
+            color: "#64748b",
             fontSize: "12px",
             lineHeight: 1.7,
           }}
@@ -454,10 +471,10 @@ export default function Home() {
                   padding: "12px 8px",
                   borderRadius: "9px",
                   border: selected
-                    ? "1px solid #70a9ee"
-                    : "1px solid #40516a",
-                  background: selected ? "#294d78" : "#101c2c",
-                  color: selected ? "#ffffff" : "#b8c7da",
+                    ? "1px solid #3b82f6"
+                    : "1px solid #cbd5e1",
+                  background: selected ? "#dbeafe" : "#f8fafc",
+                  color: selected ? "#1d4ed8" : "#475569",
                   fontSize: "12px",
                   fontWeight: selected ? 700 : 500,
                   cursor: "pointer",
@@ -480,11 +497,11 @@ export default function Home() {
             gap: "14px",
             padding: "12px",
             borderRadius: "9px",
-            background: "#101c2c",
+            background: "#f8fafc",
             marginBottom: "14px",
           }}
         >
-          <span style={{ width: "100%", color: "#a8b8cc", fontSize: "12px" }}>
+          <span style={{ width: "100%", color: "#64748b", fontSize: "12px" }}>
             추가 표시 항목
           </span>
 
@@ -534,7 +551,7 @@ export default function Home() {
           <p
             style={{
               margin: 0,
-              color: "#91a5bf",
+              color: "#64748b",
               fontSize: "12px",
             }}
           >
@@ -546,7 +563,7 @@ export default function Home() {
               display: "flex",
               alignItems: "center",
               gap: "8px",
-              color: "#cbd8e8",
+              color: "#334155",
               fontSize: "13px",
             }}
           >
@@ -555,9 +572,9 @@ export default function Home() {
               style={{
                 padding: "8px 10px",
                 borderRadius: "8px",
-                border: "1px solid #40516a",
-                background: "#0e1929",
-                color: "#edf2f7",
+                border: "1px solid #cbd5e1",
+                background: "#f8fafc",
+                color: "#1e293b",
               }}
               value={pageSize}
               onChange={(e) => {
@@ -574,7 +591,7 @@ export default function Home() {
         </div>
 
         {sortedCities.length === 0 ? (
-          <p style={{ color: "#91a5bf", fontSize: "14px" }}>
+          <p style={{ color: "#64748b", fontSize: "14px" }}>
             해당 상태의 성당이 없습니다.
           </p>
         ) : (
@@ -582,7 +599,7 @@ export default function Home() {
             <p
               style={{
                 margin: "0 0 12px",
-                color: "#91a5bf",
+                color: "#64748b",
                 fontSize: "12px",
               }}
             >
@@ -623,8 +640,56 @@ export default function Home() {
                         <td style={tdStyle}>
                           {city.name || "이름 없음"}
                         </td>
-                        <td style={tdStyle}>{city.x}</td>
-                        <td style={tdStyle}>{city.y}</td>
+
+                        <td style={tdStyle}>
+                          <div style={{ display: "flex", alignItems: "center", gap: "7px" }}>
+                            <span>{city.x}</span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                copyCoordinate("X", city.x, city.player_id)
+                              }
+                              style={{
+                                padding: "4px 7px",
+                                border: "1px solid #cbd5e1",
+                                borderRadius: "6px",
+                                background: "#f1f5f9",
+                                color: "#334155",
+                                fontSize: "11px",
+                                cursor: "pointer",
+                              }}
+                            >
+                              {copiedCoordinate === `${city.player_id}-X`
+                                ? "복사됨"
+                                : "복사"}
+                            </button>
+                          </div>
+                        </td>
+
+                        <td style={tdStyle}>
+                          <div style={{ display: "flex", alignItems: "center", gap: "7px" }}>
+                            <span>{city.y}</span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                copyCoordinate("Y", city.y, city.player_id)
+                              }
+                              style={{
+                                padding: "4px 7px",
+                                border: "1px solid #cbd5e1",
+                                borderRadius: "6px",
+                                background: "#f1f5f9",
+                                color: "#334155",
+                                fontSize: "11px",
+                                cursor: "pointer",
+                              }}
+                            >
+                              {copiedCoordinate === `${city.player_id}-Y`
+                                ? "복사됨"
+                                : "복사"}
+                            </button>
+                          </div>
+                        </td>
 
                         {showLevel && (
                           <td style={tdStyle}>
@@ -641,7 +706,7 @@ export default function Home() {
                         <td
                           style={{
                             ...tdStyle,
-                            color: difference > 0 ? "#83d9b6" : "#cbd8e8",
+                            color: difference > 0 ? "#15803d" : "#334155",
                           }}
                         >
                           {difference > 0 ? "+" : ""}
@@ -657,10 +722,10 @@ export default function Home() {
                             ...tdStyle,
                             color:
                               status === "전투력 상승 확인"
-                                ? "#83d9b6"
+                                ? "#15803d"
                                 : status === "전투력 상승 없음"
-                                  ? "#e5bd78"
-                                  : "#a9c5ee",
+                                  ? "#a16207"
+                                  : "#475569",
                             fontWeight: 700,
                           }}
                         >
@@ -690,7 +755,7 @@ export default function Home() {
                 이전
               </button>
 
-              <span style={{ color: "#a8b8cc", fontSize: "13px" }}>
+              <span style={{ color: "#64748b", fontSize: "13px" }}>
                 {page + 1} / {Math.max(pageCount, 1)}
               </span>
 
@@ -719,21 +784,21 @@ export default function Home() {
             textAlign: "center",
           }}
         >
-          <div style={{ background: "#203149", padding: "12px 4px", borderRadius: "9px" }}>
+          <div style={{ background: "#f1f5f9", padding: "12px 4px", borderRadius: "9px" }}>
             🪵 목재
             <strong style={{ display: "block", marginTop: "6px", fontSize: "12px" }}>
               확인 대기
             </strong>
           </div>
 
-          <div style={{ background: "#203149", padding: "12px 4px", borderRadius: "9px" }}>
+          <div style={{ background: "#f1f5f9", padding: "12px 4px", borderRadius: "9px" }}>
             🌿 약재
             <strong style={{ display: "block", marginTop: "6px", fontSize: "12px" }}>
               확인 대기
             </strong>
           </div>
 
-          <div style={{ background: "#203149", padding: "12px 4px", borderRadius: "9px" }}>
+          <div style={{ background: "#f1f5f9", padding: "12px 4px", borderRadius: "9px" }}>
             🍖 식량
             <strong style={{ display: "block", marginTop: "6px", fontSize: "12px" }}>
               확인 대기
@@ -744,7 +809,7 @@ export default function Home() {
         <p
           style={{
             margin: "12px 0 0",
-            color: "#91a5bf",
+            color: "#64748b",
             fontSize: "12px",
           }}
         >
@@ -756,7 +821,7 @@ export default function Home() {
         style={{
           padding: "24px 0 8px",
           textAlign: "center",
-          color: "#71849e",
+          color: "#94a3b8",
           fontSize: "11px",
         }}
       >
